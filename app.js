@@ -200,49 +200,53 @@ function buildChildren(rootId, replies) {
   return children;
 }
 
-// 论坛式楼中楼（参考贴吧、B 站、NGA 的做法）：
-// 每条一级回复下面只缩进一次，它的所有后续回复按时间铺平在这个区域里，
-// 每条都写明「回复 谁」，所以不会越聊越往右。
+// 楼中楼规则（按用户要求）：
+// - 一级回复缩进一次，挂在主题下面。
+// - 同一个「对话组」里的两个人互相回复，平铺在同一层，不往右。
+// - 如果有第三个人回复这个组里的某一方，这条回复另起一层往右缩进，
+//   之后这两个人（新对话的双方）再互相回复，就在新的这一层里平铺。
 function renderThread(root, replies, memberMap) {
   const children = buildChildren(root.id, replies);
   const visited = new Set();
 
-  const authorById = new Map(replies.map((r) => [r.id, r.authorName]));
-  authorById.set(root.id, root.authorName);
+  // emit：把 node 放进 container；pair 是当前这一层的对话双方（作者名集合）
+  const emit = (node, container, pair, parentAuthor) => {
+    if (visited.has(node.id)) return;
+    visited.add(node.id);
+    container.appendChild(renderCard(node, memberMap, { full: true, parentAuthor }));
 
-  // 收集某条回复之下的全部后代（深度优先，只用于收集，最后按时间统一排序）
-  const collectDescendants = (reply, out) => {
-    for (const child of children.get(reply.id) || []) {
+    for (const child of children.get(node.id) || []) {
       if (visited.has(child.id)) continue;
-      visited.add(child.id);
-      out.push(child);
-      collectDescendants(child, out);
+      if (pair.has(child.authorName)) {
+        // 对话双方之间的互相回复：平铺，留在同一层
+        emit(child, container, pair, node.authorName);
+      } else {
+        // 第三方插入：另起一层往右缩进，双方是「父回复作者」和「这位新人」
+        const sub = document.createElement("div");
+        sub.className = "sub-replies";
+        container.appendChild(sub);
+        emit(child, sub, new Set([node.authorName, child.authorName]), node.authorName);
+      }
     }
-    return out;
   };
 
   listEl.appendChild(renderCard(root, memberMap, { full: true }));
 
-  for (const top of children.get(root.id) || []) {
+  const topLevel = children.get(root.id) || [];
+  if (replies.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "还没有回复。";
+    listEl.appendChild(empty);
+  }
+
+  for (const top of topLevel) {
     if (visited.has(top.id)) continue;
-    visited.add(top.id);
-
+    // 每条一级回复开一个缩进区域，对话双方为「主题作者」和「这条回复的作者」
     const thread = document.createElement("div");
-    thread.className = "thread";
-    thread.appendChild(renderCard(top, memberMap, { full: true, parentAuthor: authorById.get(top.parentId) }));
-
-    const descendants = collectDescendants(top, []).sort((a, b) =>
-      (a.createdTime || "").localeCompare(b.createdTime || "")
-    );
-    if (descendants.length) {
-      const sub = document.createElement("div");
-      sub.className = "sub-replies";
-      for (const d of descendants) {
-        sub.appendChild(renderCard(d, memberMap, { full: true, parentAuthor: authorById.get(d.parentId) }));
-      }
-      thread.appendChild(sub);
-    }
+    thread.className = "sub-replies";
     listEl.appendChild(thread);
+    emit(top, thread, new Set([root.authorName, top.authorName]), root.authorName);
   }
 
   // 没能接回主线的回复（父级缺失或关联异常）按时间平铺显示，不丢失
@@ -255,15 +259,8 @@ function renderThread(root, replies, memberMap) {
     note.textContent = "以下回复未能接回主线（父级缺失或关联异常）";
     listEl.appendChild(note);
     for (const r of leftovers) {
-      listEl.appendChild(renderCard(r, memberMap, { full: true, parentAuthor: authorById.get(r.parentId) }));
+      listEl.appendChild(renderCard(r, memberMap, { full: true }));
     }
-  }
-
-  if (replies.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "empty";
-    empty.textContent = "还没有回复。";
-    listEl.appendChild(empty);
   }
 }
 
