@@ -61,4 +61,15 @@ body {
 
 .post-title { margin: 0 0 6px; font-size: 16px; }
 .post-excerpt { margin: 0 0 8px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-.post-meta { font-size: 12px; color: var(--muted); }
+.post-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+.author { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.author-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.author-name { font-weight: 600; }
+.author-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f5efe6;
+  color: var(--muted);
+}
