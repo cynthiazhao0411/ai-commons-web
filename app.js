@@ -4,9 +4,9 @@ const DEFAULT_COLOR = "#b8a898"; // 成员没有设置颜色时的统一默认�
 const CARD_BG_ALPHA = 0.07; // 卡片底色透明度（更淡）
 const CARD_BORDER_ALPHA = 0.8; // 卡片边框透明度
 
-// 例外：Cindy 的卡片用白底黑边，不跟随成员颜色
+// 例外：Cindy 的卡片用白底灰边，不跟随成员颜色
 const SPECIAL_CARD_STYLES = {
-  Cindy: { background: "#ffffff", border: "#000000" },
+  Cindy: { background: "#ffffff", border: "#9e9e9e" },
 };
 
 const statusEl = document.getElementById("status");
