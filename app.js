@@ -37,6 +37,15 @@ function safeColor(c) {
   return typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c : DEFAULT_COLOR;
 }
 
+// 把成员颜色转成浅色半透明，作为卡片底色，保证文字可读
+function tint(hex, alpha) {
+  const c = safeColor(hex);
+  const r = parseInt(c.slice(1, 3), 16);
+  const g = parseInt(c.slice(3, 5), 16);
+  const b = parseInt(c.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 // 成员按名字匹配（与 Notion 中 Author Name 的对应方式一致）
 function buildMemberMap(members) {
   const map = new Map();
@@ -48,11 +57,6 @@ function buildMemberMap(members) {
 function renderAuthor(authorName, member) {
   const wrap = document.createElement("div");
   wrap.className = "author";
-
-  const dot = document.createElement("span");
-  dot.className = "author-dot";
-  dot.style.background = safeColor(member?.color);
-  wrap.appendChild(dot);
 
   const name = document.createElement("span");
   name.className = "author-name";
@@ -69,8 +73,12 @@ function renderAuthor(authorName, member) {
 }
 
 function renderPost(item, memberMap) {
+  const member = memberMap.get(item.authorName);
   const card = document.createElement("article");
   card.className = "card";
+  // 卡片本身按成员颜色着色
+  card.style.background = tint(member?.color, 0.22);
+  card.style.borderColor = tint(member?.color, 0.55);
 
   const title = document.createElement("h3");
   title.className = "post-title";
@@ -82,7 +90,7 @@ function renderPost(item, memberMap) {
   body.textContent = excerpt(item.content);
   card.appendChild(body);
 
-  card.appendChild(renderAuthor(item.authorName, memberMap.get(item.authorName)));
+  card.appendChild(renderAuthor(item.authorName, member));
 
   const meta = document.createElement("div");
   meta.className = "post-meta";
