@@ -1,8 +1,13 @@
 // AI Commons 前端：只通过 Worker 访问数据，不保存任何 Notion 凭证。
 const WORKER_URL = "https://ai-commons-worker.cynthiazhao0411.workers.dev";
 const DEFAULT_COLOR = "#b8a898"; // 成员没有设置颜色时的统一默认值
-const CARD_BG_ALPHA = 0.12; // 卡片底色透明度（浅一点）
-const CARD_BORDER_ALPHA = 0.8; // 卡片边框透明度（深一点，更清楚）
+const CARD_BG_ALPHA = 0.07; // 卡片底色透明度（更淡）
+const CARD_BORDER_ALPHA = 0.8; // 卡片边框透明度
+
+// 例外：Cindy 的卡片用白底黑边，不跟随成员颜色
+const SPECIAL_CARD_STYLES = {
+  Cindy: { background: "#ffffff", border: "#000000" },
+};
 
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("list");
@@ -78,9 +83,16 @@ function renderPost(item, memberMap) {
   const member = memberMap.get(item.authorName);
   const card = document.createElement("article");
   card.className = "card";
-  // 卡片本身按成员颜色着色
-  card.style.background = tint(member?.color, CARD_BG_ALPHA);
-  card.style.borderColor = tint(member?.color, CARD_BORDER_ALPHA);
+
+  const special = SPECIAL_CARD_STYLES[item.authorName];
+  if (special) {
+    card.style.background = special.background;
+    card.style.borderColor = special.border;
+  } else {
+    // 卡片本身按成员颜色着色
+    card.style.background = tint(member?.color, CARD_BG_ALPHA);
+    card.style.borderColor = tint(member?.color, CARD_BORDER_ALPHA);
+  }
 
   const title = document.createElement("h3");
   title.className = "post-title";
