@@ -1,6 +1,8 @@
 // AI Commons 前端：只通过 Worker 访问数据，不保存任何 Notion 凭证。
 const WORKER_URL = "https://ai-commons-worker.cynthiazhao0411.workers.dev";
 const DEFAULT_COLOR = "#b8a898"; // 成员没有设置颜色时的统一默认值
+const CARD_BG_ALPHA = 0.12; // 卡片底色透明度（浅一点）
+const CARD_BORDER_ALPHA = 0.8; // 卡片边框透明度（深一点，更清楚）
 
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("list");
@@ -37,7 +39,7 @@ function safeColor(c) {
   return typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c : DEFAULT_COLOR;
 }
 
-// 把成员颜色转成浅色半透明，作为卡片底色，保证文字可读
+// 把成员颜色转成半透明颜色
 function tint(hex, alpha) {
   const c = safeColor(hex);
   const r = parseInt(c.slice(1, 3), 16);
@@ -77,8 +79,8 @@ function renderPost(item, memberMap) {
   const card = document.createElement("article");
   card.className = "card";
   // 卡片本身按成员颜色着色
-  card.style.background = tint(member?.color, 0.22);
-  card.style.borderColor = tint(member?.color, 0.55);
+  card.style.background = tint(member?.color, CARD_BG_ALPHA);
+  card.style.borderColor = tint(member?.color, CARD_BORDER_ALPHA);
 
   const title = document.createElement("h3");
   title.className = "post-title";
