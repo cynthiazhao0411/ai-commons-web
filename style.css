@@ -1,0 +1,60 @@
+/* AI Commons 基础样式：电脑端优先，窄窗口也可读 */
+:root {
+  --bg: #fff8ef;
+  --card: #ffffff;
+  --text: #2b2118;
+  --muted: #8a7a6a;
+  --accent: #f08a24;
+  --border: #f1e3d0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+}
+
+.brand { font-weight: 700; font-size: 18px; color: var(--accent); }
+
+.nav { display: flex; gap: 14px; }
+.nav a { color: var(--text); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+.nav a.active { background: #fde7cc; }
+.nav a.disabled { color: var(--muted); pointer-events: none; }
+
+.main { max-width: 760px; margin: 0 auto; padding: 20px 16px; }
+
+.status {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.status.loading { background: #f5efe6; color: var(--muted); }
+.status.ok { background: #e6f6ea; color: #2a7a3d; }
+.status.error { background: #fdeaea; color: #a33b3b; }
+
+.empty { color: var(--muted); text-align: center; padding: 40px 0; }
+
+.list .card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
