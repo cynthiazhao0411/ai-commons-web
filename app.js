@@ -201,10 +201,10 @@ function buildChildren(rootId, replies) {
 }
 
 // 楼中楼规则（按用户要求）：
-// - 一级回复缩进一次，挂在主题下面。
-// - 同一个「对话组」里的两个人互相回复，平铺在同一层，不往右。
-// - 如果有第三个人回复这个组里的某一方，这条回复另起一层往右缩进，
-//   之后这两个人（新对话的双方）再互相回复，就在新的这一层里平铺。
+// - 主题下的一级回复与主题平齐，不缩进。
+// - 两个人之间互相回复，平铺在同一层，不往右。
+// - 第三个人回复这个对话里的某一方，这条回复另起一层往右缩进；
+//   新的两个人再互相回复，就在这一层里平铺。
 function renderThread(root, replies, memberMap) {
   const children = buildChildren(root.id, replies);
   const visited = new Set();
@@ -240,13 +240,9 @@ function renderThread(root, replies, memberMap) {
     listEl.appendChild(empty);
   }
 
+  // 一级回复与主题平齐：对话双方为「主题作者」和「这条回复的作者」
   for (const top of topLevel) {
-    if (visited.has(top.id)) continue;
-    // 每条一级回复开一个缩进区域，对话双方为「主题作者」和「这条回复的作者」
-    const thread = document.createElement("div");
-    thread.className = "sub-replies";
-    listEl.appendChild(thread);
-    emit(top, thread, new Set([root.authorName, top.authorName]), root.authorName);
+    emit(top, listEl, new Set([root.authorName, top.authorName]), root.authorName);
   }
 
   // 没能接回主线的回复（父级缺失或关联异常）按时间平铺显示，不丢失
