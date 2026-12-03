@@ -91,3 +91,19 @@ body {
   font-size: 14px;
 }
 .back-link:hover { color: var(--accent); }
+
+/* 楼中楼：每层回复左边一条竖线串起来，卡片更扁，像论坛跟帖 */
+.reply {
+  border-left: 2px solid #e8d6bf;
+  padding-left: 12px;
+  margin-top: 6px;
+}
+.reply > .card {
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  box-shadow: none;
+}
+.reply .post-excerpt { margin: 0 0 4px; font-size: 14px; }
+.reply .post-meta { margin-top: 4px; font-size: 11px; }
+.reply .author { font-size: 12px; }
