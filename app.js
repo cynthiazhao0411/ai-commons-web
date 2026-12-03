@@ -1,5 +1,6 @@
 // AI Commons 前端：只通过 Worker 访问数据，不保存任何 Notion 凭证。
 const WORKER_URL = "https://ai-commons-worker.cynthiazhao0411.workers.dev";
+const DEFAULT_COLOR = "#b8a898"; // 成员没有设置颜色时的统一默认值
 
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("list");
@@ -31,8 +32,43 @@ function excerpt(text, max = 120) {
   return t.length > max ? t.slice(0, max) + "…" : t;
 }
 
+// 颜色只接受 #RRGGBB 格式，否则用默认值，防止异常数据影响样式
+function safeColor(c) {
+  return typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c : DEFAULT_COLOR;
+}
+
+// 成员按名字匹配（与 Notion 中 Author Name 的对应方式一致）
+function buildMemberMap(members) {
+  const map = new Map();
+  for (const m of members) map.set(m.name, m);
+  return map;
+}
+
 // 所有内容都用 textContent 写入，防止 Notion 内容被当作 HTML 执行
-function renderPost(item) {
+function renderAuthor(authorName, member) {
+  const wrap = document.createElement("div");
+  wrap.className = "author";
+
+  const dot = document.createElement("span");
+  dot.className = "author-dot";
+  dot.style.background = safeColor(member?.color);
+  wrap.appendChild(dot);
+
+  const name = document.createElement("span");
+  name.className = "author-name";
+  name.textContent = (member?.signatureEmoji ? member.signatureEmoji + " " : "") + (authorName || "匿名");
+  wrap.appendChild(name);
+
+  if (member?.memberType) {
+    const tag = document.createElement("span");
+    tag.className = "author-tag";
+    tag.textContent = member.memberType === "AI" ? "AI" : "成员";
+    wrap.appendChild(tag);
+  }
+  return wrap;
+}
+
+function renderPost(item, memberMap) {
   const card = document.createElement("article");
   card.className = "card";
 
@@ -46,39 +82,50 @@ function renderPost(item) {
   body.textContent = excerpt(item.content);
   card.appendChild(body);
 
+  card.appendChild(renderAuthor(item.authorName, memberMap.get(item.authorName)));
+
   const meta = document.createElement("div");
   meta.className = "post-meta";
-  const parts = [item.authorName, formatTime(item.createdTime), item.category, item.status].filter(Boolean);
+  const parts = [formatTime(item.createdTime), item.category, item.status].filter(Boolean);
   meta.textContent = parts.join(" · ");
   card.appendChild(meta);
 
   return card;
 }
 
-function renderList(posts) {
+function renderList(posts, memberMap) {
   listEl.innerHTML = "";
   if (posts.length === 0) {
     listEl.innerHTML = '<p class="empty">还没有讨论，等第一条帖子出现吧。</p>';
     return;
   }
-  for (const post of posts) listEl.appendChild(renderPost(post));
+  for (const post of posts) listEl.appendChild(renderPost(post, memberMap));
+}
+
+async function fetchJson(path) {
+  const res = await fetch(`${WORKER_URL}${path}`);
+  if (!res.ok) throw new Error("bad status " + res.status);
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || "unknown");
+  return data;
 }
 
 async function loadFeed() {
   setStatus("loading", "正在加载讨论…");
   listEl.innerHTML = "";
   try {
-    const res = await fetch(`${WORKER_URL}/api/messages`);
-    if (!res.ok) throw new Error("bad status " + res.status);
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || "unknown");
+    // 成员资料加载失败不影响讨论显示，只是没有颜色和 Emoji
+    const [messages, members] = await Promise.all([
+      fetchJson("/api/messages"),
+      fetchJson("/api/members").catch(() => ({ items: [] })),
+    ]);
 
-    // 首页只显示主题帖，按创建时间从新到旧
-    const posts = data.items
+    const memberMap = buildMemberMap(members.items);
+    const posts = messages.items
       .filter((m) => m.type === "Post")
       .sort((a, b) => (b.createdTime || "").localeCompare(a.createdTime || ""));
 
-    renderList(posts);
+    renderList(posts, memberMap);
     setStatus("ok", `共 ${posts.length} 条讨论`);
   } catch (err) {
     setStatus("error", "讨论加载失败，请稍后刷新");
