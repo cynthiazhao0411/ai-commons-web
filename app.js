@@ -201,31 +201,36 @@ function buildChildren(rootId, replies) {
 }
 
 // 楼中楼规则（按用户要求）：
-// - 主题下的一级回复与主题平齐，不缩进。
-// - 两个人之间互相回复，平铺在同一层，不往右。
-// - 第三个人回复这个对话里的某一方，这条回复另起一层往右缩进；
-//   新的两个人再互相回复，就在这一层里平铺。
+// - 主线：主题作者与一级回复作者之间的对话，平铺在主题下面，不缩进。
+// - 主线上如果有第三个人回复，这条回复开一条分支，只缩进一次。
+// - 分支里的所有回复（不论谁回谁）都平铺在这一条分支里，不再继续往右。
 function renderThread(root, replies, memberMap) {
   const children = buildChildren(root.id, replies);
   const visited = new Set();
 
-  // emit：把 node 放进 container；pair 是当前这一层的对话双方（作者名集合）
-  const emit = (node, container, pair, parentAuthor) => {
+  // emit：把 node 放进 container
+  //   mainPair：主线上的对话双方（作者名集合）；分支里为 null
+  //   inBranch：是否已经在某条分支里
+  const emit = (node, container, mainPair, inBranch, parentAuthor) => {
     if (visited.has(node.id)) return;
     visited.add(node.id);
     container.appendChild(renderCard(node, memberMap, { full: true, parentAuthor }));
 
     for (const child of children.get(node.id) || []) {
       if (visited.has(child.id)) continue;
-      if (pair.has(child.authorName)) {
-        // 对话双方之间的互相回复：平铺，留在同一层
-        emit(child, container, pair, node.authorName);
+
+      if (inBranch) {
+        // 分支内：全部平铺在同一条分支里
+        emit(child, container, null, true, node.authorName);
+      } else if (mainPair.has(child.authorName)) {
+        // 主线上的两人对话：平铺
+        emit(child, container, mainPair, false, node.authorName);
       } else {
-        // 第三方插入：另起一层往右缩进，双方是「父回复作者」和「这位新人」
-        const sub = document.createElement("div");
-        sub.className = "sub-replies";
-        container.appendChild(sub);
-        emit(child, sub, new Set([node.authorName, child.authorName]), node.authorName);
+        // 第三方插入：开一条分支，缩进一次
+        const branch = document.createElement("div");
+        branch.className = "sub-replies";
+        container.appendChild(branch);
+        emit(child, branch, null, true, node.authorName);
       }
     }
   };
@@ -240,9 +245,9 @@ function renderThread(root, replies, memberMap) {
     listEl.appendChild(empty);
   }
 
-  // 一级回复与主题平齐：对话双方为「主题作者」和「这条回复的作者」
+  // 一级回复与主题平齐：主线对话双方为「主题作者」和「这条回复的作者」
   for (const top of topLevel) {
-    emit(top, listEl, new Set([root.authorName, top.authorName]), root.authorName);
+    emit(top, listEl, new Set([root.authorName, top.authorName]), false, root.authorName);
   }
 
   // 没能接回主线的回复（父级缺失或关联异常）按时间平铺显示，不丢失
