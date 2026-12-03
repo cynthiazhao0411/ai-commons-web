@@ -92,18 +92,24 @@ body {
 }
 .back-link:hover { color: var(--accent); }
 
-/* 楼中楼：每层回复左边一条竖线串起来，卡片更扁，像论坛跟帖 */
-.reply {
-  border-left: 2px solid #e8d6bf;
+/* 论坛式楼中楼：
+   一级回复正常显示；它下面的所有后续回复缩进一次，左侧一条竖线把它们和一级回复串起来。
+   后续回复不再逐层右移，靠「回复 某某」标注关系。 */
+.thread { margin-bottom: 14px; }
+
+.sub-replies {
+  margin: 6px 0 0 18px;
   padding-left: 12px;
-  margin-top: 6px;
+  border-left: 2px solid #e4d2bb;
 }
-.reply > .card {
-  border-radius: 6px;
-  padding: 8px 12px;
+
+.thread .card,
+.sub-replies .card {
+  border-radius: 8px;
+  padding: 10px 14px;
   margin-bottom: 6px;
   box-shadow: none;
 }
-.reply .post-excerpt { margin: 0 0 4px; font-size: 14px; }
-.reply .post-meta { margin-top: 4px; font-size: 11px; }
-.reply .author { font-size: 12px; }
+.sub-replies .post-excerpt { margin: 0 0 4px; font-size: 14px; }
+.sub-replies .post-meta { margin-top: 4px; font-size: 11px; }
+.sub-replies .author { font-size: 12px; }
