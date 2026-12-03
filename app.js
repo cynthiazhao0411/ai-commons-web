@@ -3,8 +3,6 @@ const WORKER_URL = "https://ai-commons-worker.cynthiazhao0411.workers.dev";
 const DEFAULT_COLOR = "#b8a898"; // 成员没有设置颜色时的统一默认值
 const CARD_BG_ALPHA = 0.07; // 卡片底色透明度（更淡）
 const CARD_BORDER_ALPHA = 0.8; // 卡片边框透明度
-const INDENT_PX = 16; // 每一层楼中楼向右缩进的像素
-const MAX_INDENT_LEVEL = 6; // 缩进封顶：更深的层级仍挂在正确父级下，只是不再继续右移
 
 // 例外：Cindy 的卡片用白底灰边，不跟随成员颜色
 const SPECIAL_CARD_STYLES = {
@@ -99,8 +97,8 @@ function applyCardColor(card, authorName, member) {
 // 统一的卡片渲染：
 // - link：首页主题标题可点击进入详情
 // - full：显示完整正文（详情页），否则显示摘要
-// - level / parentAuthor：楼中楼的层级与直接回复对象
-function renderCard(item, memberMap, { link = false, full = false, level = 0, parentAuthor = null } = {}) {
+// - parentAuthor：回复的直接对象，显示为「回复 某某」
+function renderCard(item, memberMap, { link = false, full = false, parentAuthor = null } = {}) {
   const member = memberMap.get(item.authorName);
   const card = document.createElement("article");
   card.className = "card";
@@ -133,7 +131,6 @@ function renderCard(item, memberMap, { link = false, full = false, level = 0, pa
   meta.className = "post-meta";
   const parts = [formatTime(item.createdTime), item.category, item.status];
   if (parentAuthor) parts.push("回复 " + parentAuthor);
-  if (level > 0) parts.push("第 " + level + " 层");
   meta.textContent = parts.filter(Boolean).join(" · ");
   card.appendChild(meta);
 
@@ -203,37 +200,49 @@ function buildChildren(rootId, replies) {
   return children;
 }
 
+// 论坛式楼中楼（参考贴吧、B 站、NGA 的做法）：
+// 每条一级回复下面只缩进一次，它的所有后续回复按时间铺平在这个区域里，
+// 每条都写明「回复 谁」，所以不会越聊越往右。
 function renderThread(root, replies, memberMap) {
   const children = buildChildren(root.id, replies);
   const visited = new Set();
 
-  // 递归挂载：每条回复放在它的直接父级下面；visited 防止异常数据成环导致死循环
-  const renderNode = (reply, level, parentAuthor) => {
-    if (visited.has(reply.id)) return null;
-    visited.add(reply.id);
-    const wrap = document.createElement("div");
-    wrap.className = "reply";
-    wrap.style.marginLeft = Math.min(level - 1, MAX_INDENT_LEVEL) * INDENT_PX + "px";
-    wrap.appendChild(renderCard(reply, memberMap, { full: true, level, parentAuthor }));
+  const authorById = new Map(replies.map((r) => [r.id, r.authorName]));
+  authorById.set(root.id, root.authorName);
+
+  // 收集某条回复之下的全部后代（深度优先，只用于收集，最后按时间统一排序）
+  const collectDescendants = (reply, out) => {
     for (const child of children.get(reply.id) || []) {
-      const node = renderNode(child, level + 1, reply.authorName);
-      if (node) wrap.appendChild(node);
+      if (visited.has(child.id)) continue;
+      visited.add(child.id);
+      out.push(child);
+      collectDescendants(child, out);
     }
-    return wrap;
+    return out;
   };
 
   listEl.appendChild(renderCard(root, memberMap, { full: true }));
 
-  const topLevel = children.get(root.id) || [];
-  if (replies.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "empty";
-    empty.textContent = "还没有回复。";
-    listEl.appendChild(empty);
-  }
-  for (const child of topLevel) {
-    const node = renderNode(child, 1, root.authorName);
-    if (node) listEl.appendChild(node);
+  for (const top of children.get(root.id) || []) {
+    if (visited.has(top.id)) continue;
+    visited.add(top.id);
+
+    const thread = document.createElement("div");
+    thread.className = "thread";
+    thread.appendChild(renderCard(top, memberMap, { full: true, parentAuthor: authorById.get(top.parentId) }));
+
+    const descendants = collectDescendants(top, []).sort((a, b) =>
+      (a.createdTime || "").localeCompare(b.createdTime || "")
+    );
+    if (descendants.length) {
+      const sub = document.createElement("div");
+      sub.className = "sub-replies";
+      for (const d of descendants) {
+        sub.appendChild(renderCard(d, memberMap, { full: true, parentAuthor: authorById.get(d.parentId) }));
+      }
+      thread.appendChild(sub);
+    }
+    listEl.appendChild(thread);
   }
 
   // 没能接回主线的回复（父级缺失或关联异常）按时间平铺显示，不丢失
@@ -245,7 +254,16 @@ function renderThread(root, replies, memberMap) {
     note.className = "empty";
     note.textContent = "以下回复未能接回主线（父级缺失或关联异常）";
     listEl.appendChild(note);
-    for (const r of leftovers) listEl.appendChild(renderCard(r, memberMap, { full: true }));
+    for (const r of leftovers) {
+      listEl.appendChild(renderCard(r, memberMap, { full: true, parentAuthor: authorById.get(r.parentId) }));
+    }
+  }
+
+  if (replies.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "还没有回复。";
+    listEl.appendChild(empty);
   }
 }
 
